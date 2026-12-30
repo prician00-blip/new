@@ -7,7 +7,7 @@
  *   1) "백엔드 서버 URL"이 설정되어 있으면 → 그 서버로 그대로 전달(CORS 필요)
  *   2) 설정이 없으면 → 기기 localStorage 에 저장된 데이터로 응답 (오프라인 모드)
  *      - 최초 실행 시 내장 seed.json (스냅샷)으로 자동 채움
- *      - 예수금 수정, 가상매매 추가/수정/삭제가 모두 기기에 저장됨
+ *      - 예수금 수정, 매매 기록 추가/수정/삭제가 모두 기기에 저장됨
  *
  * HTML 쪽에서는 <script src="local-api.js"></script> 한 줄만 앞에 추가하면 됩니다.
  */
@@ -598,7 +598,7 @@
     },
     setBackend: setBackend,
     isLocalMode: function () { return !getBackend(); },
-    // 기기에 저장된 예수금·가상매매 상태 사본 (JSON 백업용)
+    // 기기에 저장된 예수금·매매 기록 상태 사본 (JSON 백업용)
     getState: currentStateCopy,
     // 백업 파일 내용을 검증만 하고 정리된 상태를 돌려줍니다 (복원 확인 화면용)
     inspectState: function (body) { return parseImportedState(body); },

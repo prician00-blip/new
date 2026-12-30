@@ -227,7 +227,7 @@ tbody tr:last-child td{border-bottom:0}
   </div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="summary" aria-selected="true">요약</button>
-    <button role="tab" data-tab="track" aria-selected="false">가상추적</button>
+    <button role="tab" data-tab="track" aria-selected="false">추적</button>
     <button role="tab" data-tab="market" aria-selected="false">종목 시세</button>
     <button role="tab" data-tab="rules" aria-selected="false">매매 규칙</button>
   </nav>
@@ -236,7 +236,7 @@ tbody tr:last-child td{border-bottom:0}
 <div id="cfgModal" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.45);align-items:center;justify-content:center;padding:18px;overflow-y:auto">
   <div class="card pad" style="width:100%;max-width:420px;margin:auto">
     <h2>⚙️ 설정 — 서버 · 기록 백업</h2>
-    <p class="sub" style="margin:6px 0 10px;line-height:1.5">비워 두면 이 기기에 저장되는 <b>오프라인 모드</b>로 동작합니다(예수금 수정·가상매매 기록은 모두 기기에 저장). 실시간 시세를 쓰려면 <code>backend/app.py</code> 서버 주소를 입력하세요.</p>
+    <p class="sub" style="margin:6px 0 10px;line-height:1.5">비워 두면 이 기기에 저장되는 <b>오프라인 모드</b>로 동작합니다(예수금 수정·매매 기록은 모두 기기에 저장). 실시간 시세를 쓰려면 <code>backend/app.py</code> 서버 주소를 입력하세요.</p>
     <p class="sub" id="cfgStatus" style="margin:0 0 8px;font-size:12px;line-height:1.5"></p>
     <input type="url" id="cfgUrl" inputmode="url" autocomplete="off" placeholder="https://my-stock-server.example.com" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)">
     <div class="row-flex" style="gap:6px;margin-top:10px;flex-wrap:wrap">
@@ -245,7 +245,7 @@ tbody tr:last-child td{border-bottom:0}
       <button class="btn small" id="cfgClose">닫기</button>
     </div>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
-      <div class="sub" style="margin:0 0 8px;line-height:1.5"><b style="color:var(--text)">기록 백업 · 복원</b> — 이 기기에 저장된 예수금·가상매매 기록을 JSON 파일로 백업하거나 복원합니다.</div>
+      <div class="sub" style="margin:0 0 8px;line-height:1.5"><b style="color:var(--text)">기록 백업 · 복원</b> — 이 기기에 저장된 예수금·매매 기록을 JSON 파일로 백업하거나 복원합니다.</div>
       <div class="row-flex" style="gap:6px;flex-wrap:wrap">
         <button class="btn small" id="cfgBackup">기록 백업 (JSON)</button>
         <button class="btn small" id="cfgRestorePick">기록 복원</button>
@@ -402,7 +402,7 @@ tbody tr:last-child td{border-bottom:0}
           if (!st) { setBackupStatus("이 파일은 주식 신호 트래커 백업 파일이 아닙니다."); return; }
           pendingRestore = parsed;
           document.getElementById("cfgRestoreInfo").textContent =
-            "선택한 파일: " + f.name + " · 가상추적 " + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원. 현재 기기 기록을 이 내용으로 바꿉니다.";
+            "선택한 파일: " + f.name + " · 추적 " + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원. 현재 기기 기록을 이 내용으로 바꿉니다.";
           restoreBox.style.display = "block";
           setBackupStatus("백업 파일을 읽었습니다. 아래에서 복원 여부를 확인해 주세요.");
         };
@@ -417,7 +417,7 @@ tbody tr:last-child td{border-bottom:0}
           return;
         }
         resetRestoreUi();
-        setBackupStatus("복원 완료 — 가상추적 " + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원");
+        setBackupStatus("복원 완료 — 추적 " + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원");
         toast("기록을 복원했습니다.");
         loadData().catch(function(e){ setBackupStatus("복원 후 불러오기 실패: " + e.message); });
       });
@@ -602,7 +602,7 @@ tbody tr:last-child td{border-bottom:0}
   function cashLineHtml(a){
     var cashLeft = (a && a.cash_left !== null && a.cash_left !== undefined && !isNaN(a.cash_left)) ? Number(a.cash_left) : null;
     var cost = (a && a.cost !== null && a.cost !== undefined && !isNaN(a.cost)) ? Number(a.cost) : null;
-    if (cashLeft === null) return '<div class="note">가상 매수 기준 금액</div>';
+    if (cashLeft === null) return '<div class="note">매수 기준 금액</div>';
     var negative = cashLeft < 0;
     var html = '<div class="cash-line">남은 현금 <b class="' + (negative ? "up" : "") + '">' + won(cashLeft) + '</b>' +
       (negative ? ' <span class="up">초과</span>' : '') + '</div>';
@@ -638,7 +638,7 @@ tbody tr:last-child td{border-bottom:0}
       return '<div class="bar-row"><div class="bar-name">' + esc(r.name) + "</div>" +
              '<div class="bar-track"><div class="bar-zero"></div>' + fill + "</div>" +
              '<div class="bar-val ' + cls(r.avg) + '">' + pct(r.avg) + "</div></div>";
-    }).join("") : '<div class="empty">가상추적 기록이 없습니다.</div>';
+    }).join("") : '<div class="empty">추적 기록이 없습니다.</div>';
 
     var affordable = stocks.filter(function(s){ return s.close != null && s.close <= deposit; })
       .sort(function(x, y){ return x.close - y.close; });
@@ -668,9 +668,9 @@ tbody tr:last-child td{border-bottom:0}
             '</div>'
           : '<div class="value">' + won(deposit) + '</div>' + cashLineHtml(a)) +
       '</div>' +
-      '<div class="card stat"><div class="label">가상 평가손익</div><div class="value ' + cls(a.pnl) + '">' + signedWon(a.pnl) + '</div>' +
+      '<div class="card stat"><div class="label">평가손익</div><div class="value ' + cls(a.pnl) + '">' + signedWon(a.pnl) + '</div>' +
         '<div class="note">포지션 ' + ((a.ongoing_count || 0) + (a.hold_count || 0)) + '건 합계 · ' + pct(a.pnl_rate) + '</div></div>' +
-      '<div class="card stat"><div class="label">가상추적 승률</div><div class="value">' + winRate + '</div>' +
+      '<div class="card stat"><div class="label">승률</div><div class="value">' + winRate + '</div>' +
         '<div class="note">' + winNote + '</div></div>' +
       '<div class="card stat"><div class="label">평균 수익률</div><div class="value ' + cls(st.avg_return) + '">' + pct(st.avg_return) + '</div>' +
         '<div class="note">T+1 평균 ' + pct(st.avg_t1_return) + '</div></div>' +
@@ -684,16 +684,16 @@ tbody tr:last-child td{border-bottom:0}
     '</div>' +
     alertStripHtml() +
     '<div class="sec">' +
-      '<div class="sec-head"><h2>신호 유형별 성과</h2><span class="hint">가상추적 기준</span></div>' +
+      '<div class="sec-head"><h2>신호 유형별 성과</h2><span class="hint">추적 기준</span></div>' +
       '<div class="card pad">' + typesTableHtml() + '</div>' +
     '</div>' +
     '<div class="sec">' +
-      '<div class="sec-head"><h2>최고 · 최저 수익률</h2><span class="hint">가상추적 항목</span></div>' +
+      '<div class="sec-head"><h2>최고 · 최저 수익률</h2><span class="hint">추적 항목</span></div>' +
       '<div class="hl-grid">' + highlightHtml("최고 수익률", DATA.best) + highlightHtml("최저 수익률", DATA.worst) + '</div>' +
     '</div>' +
     '<div class="sec split">' +
       '<section>' +
-        '<div class="sec-head"><h2>종목별 평균 수익률</h2><span class="hint">가상추적 기준</span></div>' +
+        '<div class="sec-head"><h2>종목별 평균 수익률</h2><span class="hint">추적 기준</span></div>' +
         '<div class="card pad">' + chart + '</div>' +
       '</section>' +
       '<section>' +
@@ -702,13 +702,13 @@ tbody tr:last-child td{border-bottom:0}
       '</section>' +
     '</div>' +
     '<div class="note-box">' +
-      '<b>시뮬레이션 안내</b> — 이 화면의 모든 수량·수익률·손익은 실제 체결이 아닌 <b>가상 추적</b>입니다. ' +
+      '<b>시뮬레이션 안내</b> — 이 화면의 모든 수량·수익률·손익은 실제 체결이 아닌 <b>시뮬레이션 기록</b>입니다. ' +
       '실제 계좌·주문과 연결되지 않으며, 대상 종목은 시총 1,500억~2조·현재가 5,000~100,000원의 중소형주 중 거래대금 상위 12종목을 자동 스캔한 결과이고, 시세는 네이버 금융 일봉 종가 기준입니다. ' +
       '투자 판단과 그 결과는 본인 책임입니다.' +
     '</div>';
   }
 
-  // ---------- tab 2: 가상추적 ----------
+  // ---------- tab 2: 추적 ----------
   function filteredTrades(){
     var list = (DATA.trades || []).slice();
     var q = ui.q.trim().toLowerCase();
@@ -781,7 +781,7 @@ tbody tr:last-child td{border-bottom:0}
     var list = filteredTrades();
     var shown = list.slice(0, ui.limit);
     var html = shown.map(tradeRow).join("");
-    if (!list.length) html = '<div class="empty">조건에 맞는 기록이 없습니다.<br>아래 [+ 가상매수]로 추가해 보세요.</div>';
+    if (!list.length) html = '<div class="empty">조건에 맞는 기록이 없습니다.<br>아래 [+ 매수]로 추가해 보세요.</div>';
     if (list.length > shown.length) {
       html += '<div style="padding-top:12px;text-align:center"><button class="btn small" data-act="more">더 보기 (' +
         (list.length - shown.length) + '건)</button></div>';
@@ -834,7 +834,7 @@ tbody tr:last-child td{border-bottom:0}
       '<div class="row-flex" style="margin-top:10px">' +
         '<span class="sub">총 <b style="color:var(--text)">' + list.count + '</b>건</span>' +
         '<span class="grow"></span>' +
-        '<button class="btn small ' + (ui.addOpen ? "" : "primary") + '" data-act="add-toggle">' + (ui.addOpen ? "닫기" : "+ 가상매수") + '</button>' +
+        '<button class="btn small ' + (ui.addOpen ? "" : "primary") + '" data-act="add-toggle">' + (ui.addOpen ? "닫기" : "+ 매수") + '</button>' +
       '</div>' +
     '</div>';
     return '<div id="trackWrap">' + toolbar + (ui.addOpen ? addFormHtml() : "") +
@@ -928,7 +928,7 @@ tbody tr:last-child td{border-bottom:0}
         (DATA.toss_error ? '<div class="note-box" style="margin-top:10px">토스증권 API: ' + esc(DATA.toss_error) + '</div>' : '') +
         '</div></div>' +
 
-      '<div class="sec"><div class="sec-head"><h2>예수금 설정</h2><span class="hint">가상 매수 수량 계산 기준</span></div>' +
+      '<div class="sec"><div class="sec-head"><h2>예수금 설정</h2><span class="hint">매수 수량 계산 기준</span></div>' +
         '<div class="card pad"><div class="row-flex" style="flex-wrap:wrap">' +
           '<input type="number" id="depositInput" min="0" step="10000" value="' + (DATA.deposit != null ? DATA.deposit : "") + '" style="max-width:180px">' +
           '<span class="sub">원</span>' +
@@ -950,7 +950,7 @@ tbody tr:last-child td{border-bottom:0}
           '<p><b>현재가</b> — 5,000원 이상 100,000원 이하. 예수금 30만 원으로 여러 종목에 나눠 담을 수 있는 범위입니다.</p></div>' +
         '<div class="rule"><h3>📊 선별 · 유지</h3>' +
           '<p><b>선별</b> — 조건에 맞는 종목 중 당일 거래대금 상위 12종목을 자동으로 고릅니다.</p>' +
-          '<p style="margin-top:5px"><b>보유 유지</b> — 가상추적 중인 종목은 조건에서 벗어나도 목록에 남겨 시세와 매도 판단을 계속합니다.</p></div>' +
+          '<p style="margin-top:5px"><b>보유 유지</b> — 추적 중인 종목은 조건에서 벗어나도 목록에 남겨 시세와 매도 판단을 계속합니다.</p></div>' +
       "</div></div></div>" +
 
       '<div class="sec"><div class="sec-head"><h2>매수 신호 — 후지모토 룰</h2><span class="hint">종가 기준</span></div>' +
@@ -987,7 +987,7 @@ tbody tr:last-child td{border-bottom:0}
 
       '<div class="note-box"><b>한 줄 판정</b> — 종목 시세의 한 줄 판정은 「5일선 위/아래 · 20일선 위/아래 · 20일 최고 종가 돌파/미달 → 오늘 걸린 신호」 순서로 이어 붙인 값입니다. 신호가 없으면 마지막이 「신호 없음」입니다.</div>' +
 
-      '<div class="note-box"><b>가상추적 안내</b> — 모든 기록은 실제 주문이 아닌 시뮬레이션이며, ' +
+      '<div class="note-box"><b>추적 안내</b> — 모든 기록은 실제 주문이 아닌 시뮬레이션이며, ' +
       '신호는 참고용입니다. 수량은 예수금으로 살 수 있는 최대 주식 수로 자동 계산됩니다.</div>';
   }
 
@@ -1148,7 +1148,7 @@ tbody tr:last-child td{border-bottom:0}
     }).then(loadData).then(function(){
       ui.addOpen = false;
       render();
-      toast("가상매매를 추가했습니다.");
+      toast("매매 기록을 추가했습니다.");
     }).catch(function(e){
       btn.disabled = false;
       toast(e.message);
