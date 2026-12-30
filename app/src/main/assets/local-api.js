@@ -519,12 +519,96 @@
     return realFetch(input, init);
   };
 
+  // ------------------------------------------------------- backup / restore
+  function numOrNull(v) {
+    return (v !== null && v !== undefined && v !== "" && isFinite(Number(v))) ? Number(v) : null;
+  }
+
+  // 백업 JSON({app, state:{...}} 또는 state 그대로)을 검증해 저장 가능한 상태로 정리합니다.
+  function parseImportedState(body) {
+    var s = body;
+    if (s && typeof s === "object" && s.state && typeof s.state === "object") s = s.state;
+    if (!s || typeof s !== "object" || !Array.isArray(s.trades)) return null;
+    var deposit = Number(s.deposit);
+    if (!isFinite(deposit) || deposit < 0) return null;
+    var trades = [];
+    var seen = {};
+    for (var i = 0; i < s.trades.length; i++) {
+      var t = s.trades[i];
+      if (!t || typeof t !== "object") return null;
+      var id = Number(t.id);
+      if (!isFinite(id) || id <= 0 || Math.floor(id) !== id || seen[id]) return null;
+      seen[id] = true;
+      var code = String(t.code === null || t.code === undefined ? "" : t.code).trim();
+      var name = String(t.name === null || t.name === undefined ? "" : t.name).trim();
+      if (!code || !name) return null;
+      var entry = Number(t.entry_price);
+      if (!isFinite(entry) || entry <= 0) return null;
+      var qty = parseInt(t.qty, 10);
+      if (!isFinite(qty) || qty < 1) return null;
+      var status = STATUSES.indexOf(t.status) >= 0 ? t.status : "진행중";
+      var exitPrice = numOrNull(t.exit_price);
+      if (status === "진행중" || status === "보류") exitPrice = null;
+      var sig = t.signal !== null && t.signal !== undefined ? t.signal
+        : (t.signal_raw !== null && t.signal_raw !== undefined ? t.signal_raw : "직접입력");
+      trades.push({
+        id: id,
+        code: code,
+        name: name,
+        signal: normalizeSignal(sig),
+        entry_price: entry,
+        entry_date: String(t.entry_date === null || t.entry_date === undefined ? "" : t.entry_date),
+        qty: qty,
+        status: status,
+        memo: t.memo !== null && t.memo !== undefined ? String(t.memo) : "",
+        exit_price: exitPrice,
+        current_price: numOrNull(t.current_price),
+        t1_return: numOrNull(t.t1_return),
+        peak_return: numOrNull(t.peak_return),
+        trough_return: numOrNull(t.trough_return)
+      });
+    }
+    return {
+      version: 1,
+      seedStamp: (seedPayload && seedPayload.data_date) || s.seedStamp || null,
+      deposit: deposit,
+      trades: trades
+    };
+  }
+
+  function currentStateCopy() {
+    var raw = readLS(STATE_KEY);
+    if (raw) {
+      try {
+        var s = JSON.parse(raw);
+        if (s && typeof s === "object" && Array.isArray(s.trades)) {
+          s.deposit = Number(s.deposit) || 0;
+          return clone(s);
+        }
+      } catch (e) { /* 손상된 값은 메모리 백업으로 대체 */ }
+    }
+    if (memoryState) return clone(memoryState);
+    return null;
+  }
+
   window.StockLocalConfig = {
     getBackend: function () {
       var b = getBackend();
       return b ? b.replace(/\/+$/, "") : "";
     },
     setBackend: setBackend,
-    isLocalMode: function () { return !getBackend(); }
+    isLocalMode: function () { return !getBackend(); },
+    // 기기에 저장된 예수금·가상매매 상태 사본 (JSON 백업용)
+    getState: currentStateCopy,
+    // 백업 파일 내용을 검증만 하고 정리된 상태를 돌려줍니다 (복원 확인 화면용)
+    inspectState: function (body) { return parseImportedState(body); },
+    // 백업 파일 내용으로 기기 기록을 교체합니다.
+    importState: function (body) {
+      var norm = parseImportedState(body);
+      if (!norm) return false;
+      state = norm;
+      saveStateTo(norm);
+      return true;
+    }
   };
 })();

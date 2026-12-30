@@ -40,7 +40,8 @@ button{cursor:pointer}
 }
 .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;max-width:1100px;margin:0 auto}
 h1{font-size:18px;margin:0;letter-spacing:-.02em}
-.sub{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.sub{margin:2px 0 0;font-size:12px;color:var(--muted);word-break:keep-all;overflow-wrap:break-word}
+#headSub{word-break:keep-all;overflow-wrap:break-word}
 .icon-btn{
   border:1px solid var(--line); background:var(--card); border-radius:10px;
   width:36px;height:34px;font-size:16px;line-height:1;box-shadow:var(--shadow)
@@ -99,6 +100,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.small{padding:6px 10px;font-size:12px;border-radius:9px}
 .btn.danger{color:var(--up);border-color:color-mix(in srgb,var(--up) 35%,var(--line))}
+.btn.sl{color:var(--down);border-color:color-mix(in srgb,var(--down) 35%,var(--line))}
 .btn:disabled{opacity:.55}
 .row-flex{display:flex;align-items:center;gap:8px}
 .grow{flex:1;min-width:0}
@@ -122,6 +124,24 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .trade-actions select{width:auto;min-width:92px}
 .trade-actions input[type="text"]{flex:1;min-width:130px}
 .confirm{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quick-close{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.quick-close .btn{flex:1 1 0;min-height:38px;padding:8px 10px}
+.quick-close .qc-hint{flex:1 0 100%;font-size:11px;color:var(--muted2);word-break:keep-all}
+.alert-card{margin-top:10px;padding:11px 14px 4px;border-radius:14px;border:1px solid color-mix(in srgb,var(--up) 24%,var(--line));background:var(--card);box-shadow:var(--shadow)}
+.alert-card.sl{border-color:color-mix(in srgb,var(--down) 26%,var(--line))}
+.alert-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.alert-badge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.alert-badge.tp{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}
+.alert-badge.sl{color:var(--down);background:color-mix(in srgb,var(--down) 12%,transparent)}
+.alert-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 0;background:transparent;border:0;border-top:1px solid var(--line);text-align:left}
+.alert-row:first-child{border-top:0}
+.alert-row .anm{display:block;font-weight:600;font-size:13.5px;color:var(--text)}
+.alert-row .adist{display:block;font-size:11.5px;margin-top:2px;word-break:keep-all;overflow-wrap:break-word}
+.alert-row .aret{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.alert-row .go{color:var(--muted2);font-size:15px;line-height:1}
+.cash-line{margin-top:4px;font-size:12px;color:var(--muted);line-height:1.45;font-weight:600;word-break:keep-all;overflow-wrap:break-word}
+.cash-line b{font-weight:700;font-variant-numeric:tabular-nums}
+.cash-sub{margin-top:1px;font-size:11.5px;color:var(--muted2);font-weight:400;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word}
 table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
 th,td{padding:9px 7px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
 th{font-size:11px;color:var(--muted);font-weight:600}
@@ -201,7 +221,7 @@ tbody tr:last-child td{border-bottom:0}
     </div>
     <div style="display:flex;gap:6px;flex-shrink:0">
       <button class="btn small primary" id="headRefreshBtn" aria-label="시세 새로고침" title="시세 새로고침" style="padding:0 10px;height:34px;font-size:12px;white-space:nowrap">🔄 새로고침</button>
-      <button class="icon-btn" id="cfgBtn" aria-label="백엔드 서버 설정" title="백엔드 서버 설정" style="display:none">⚙️</button>
+      <button class="icon-btn" id="cfgBtn" aria-label="설정 · 서버 · 기록 백업" title="설정 · 서버 · 기록 백업" style="display:none">⚙️</button>
       <button class="icon-btn" id="themeBtn" aria-label="라이트/다크 모드 전환" title="라이트/다크 모드">🌙</button>
     </div>
   </div>
@@ -213,9 +233,9 @@ tbody tr:last-child td{border-bottom:0}
   </nav>
 </header>
 <main id="main"></main>
-<div id="cfgModal" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.45);align-items:center;justify-content:center;padding:18px">
-  <div class="card pad" style="width:100%;max-width:420px">
-    <h2>⚙️ 백엔드 서버 설정</h2>
+<div id="cfgModal" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.45);align-items:center;justify-content:center;padding:18px;overflow-y:auto">
+  <div class="card pad" style="width:100%;max-width:420px;margin:auto">
+    <h2>⚙️ 설정 — 서버 · 기록 백업</h2>
     <p class="sub" style="margin:6px 0 10px;line-height:1.5">비워 두면 이 기기에 저장되는 <b>오프라인 모드</b>로 동작합니다(예수금 수정·가상매매 기록은 모두 기기에 저장). 실시간 시세를 쓰려면 <code>backend/app.py</code> 서버 주소를 입력하세요.</p>
     <p class="sub" id="cfgStatus" style="margin:0 0 8px;font-size:12px;line-height:1.5"></p>
     <input type="url" id="cfgUrl" inputmode="url" autocomplete="off" placeholder="https://my-stock-server.example.com" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)">
@@ -223,6 +243,22 @@ tbody tr:last-child td{border-bottom:0}
       <button class="btn primary small" id="cfgSave" style="flex:1">저장하고 새로고침</button>
       <button class="btn small" id="cfgClear">오프라인으로 전환</button>
       <button class="btn small" id="cfgClose">닫기</button>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="sub" style="margin:0 0 8px;line-height:1.5"><b style="color:var(--text)">기록 백업 · 복원</b> — 이 기기에 저장된 예수금·가상매매 기록을 JSON 파일로 백업하거나 복원합니다.</div>
+      <div class="row-flex" style="gap:6px;flex-wrap:wrap">
+        <button class="btn small" id="cfgBackup">기록 백업 (JSON)</button>
+        <button class="btn small" id="cfgRestorePick">기록 복원</button>
+        <input type="file" id="cfgRestoreFile" accept=".json,application/json" style="display:none">
+      </div>
+      <p class="sub" id="cfgBackupStatus" style="margin:6px 0 0;font-size:11.5px;line-height:1.5"></p>
+      <div id="cfgRestoreBox" style="display:none;margin-top:8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+        <p class="sub" id="cfgRestoreInfo" style="margin:0 0 8px;font-size:12px;line-height:1.5"></p>
+        <div class="row-flex" style="gap:6px">
+          <button class="btn primary small" id="cfgRestoreApply">복원 실행</button>
+          <button class="btn small" id="cfgRestoreCancel">취소</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -289,6 +325,8 @@ tbody tr:last-child td{border-bottom:0}
       cfgUrl.value = window.StockLocalConfig.getBackend() || "";
       cfgModal.style.display = "flex";
       refreshCfgStatus();
+      resetRestoreUi();
+      setBackupStatus("");
     });
     document.getElementById("cfgClose").addEventListener("click", function(){ cfgModal.style.display = "none"; });
     cfgModal.addEventListener("click", function(e){ if (e.target === cfgModal) cfgModal.style.display = "none"; });
@@ -302,6 +340,96 @@ tbody tr:last-child td{border-bottom:0}
       window.StockLocalConfig.setBackend("");
       location.reload();
     });
+
+    // ---------- JSON backup / restore (device-local records) ----------
+    var restoreFile = document.getElementById("cfgRestoreFile");
+    var restoreBox = document.getElementById("cfgRestoreBox");
+    var pendingRestore = null;
+    var setBackupStatus = function(msg){
+      var el = document.getElementById("cfgBackupStatus");
+      if (el) el.textContent = msg || "";
+    };
+    var resetRestoreUi = function(){
+      pendingRestore = null;
+      if (restoreBox) restoreBox.style.display = "none";
+      if (restoreFile) restoreFile.value = "";
+    };
+    if (restoreFile && restoreBox && window.StockLocalConfig.getState) {
+      document.getElementById("cfgBackup").addEventListener("click", function(){
+        try {
+          var st = window.StockLocalConfig.getState();
+          if (!st) { setBackupStatus("백업할 기기 기록이 없습니다."); return; }
+          var payload = {app: "stock-signal-tracker", version: 1, exported_at: new Date().toISOString(), state: st};
+          var jsonText = JSON.stringify(payload, null, 2);
+          var d = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+          var fname = "stock-tracker-backup-" + d + ".json";
+          if (window.StockNative && typeof window.StockNative.saveJson === "function") {
+            window.StockNative.saveJson(fname, jsonText);
+            setBackupStatus("백업 파일을 저장할 위치를 선택하세요: " + fname + " (" + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원)");
+            return;
+          }
+          var blob = new Blob([jsonText], {type: "application/json"});
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function(){ try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+          setBackupStatus("백업 파일을 만들었습니다: " + fname + " (" + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원)");
+        } catch (e) {
+          setBackupStatus("백업을 만들지 못했습니다: " + (e && e.message ? e.message : e));
+        }
+      });
+      document.getElementById("cfgRestorePick").addEventListener("click", function(){
+        resetRestoreUi();
+        restoreFile.click();
+      });
+      restoreFile.addEventListener("change", function(){
+        var f = restoreFile.files && restoreFile.files[0];
+        pendingRestore = null;
+        restoreBox.style.display = "none";
+        if (!f) return;
+        if (f.size > 2 * 1024 * 1024) { setBackupStatus("백업 파일이 너무 큽니다 (2MB 초과)."); return; }
+        var reader = new FileReader();
+        reader.onload = function(){
+          var parsed = null, st = null;
+          try {
+            parsed = JSON.parse(String(reader.result));
+            st = window.StockLocalConfig.inspectState(parsed);
+          } catch (e) { st = null; }
+          if (!st) { setBackupStatus("이 파일은 주식 신호 트래커 백업 파일이 아닙니다."); return; }
+          pendingRestore = parsed;
+          document.getElementById("cfgRestoreInfo").textContent =
+            "선택한 파일: " + f.name + " · 가상추적 " + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원. 현재 기기 기록을 이 내용으로 바꿉니다.";
+          restoreBox.style.display = "block";
+          setBackupStatus("백업 파일을 읽었습니다. 아래에서 복원 여부를 확인해 주세요.");
+        };
+        reader.onerror = function(){ setBackupStatus("파일을 읽지 못했습니다."); };
+        reader.readAsText(f);
+      });
+      document.getElementById("cfgRestoreApply").addEventListener("click", function(){
+        if (!pendingRestore) return;
+        var st = window.StockLocalConfig.inspectState(pendingRestore);
+        if (!st || !window.StockLocalConfig.importState(pendingRestore)) {
+          setBackupStatus("복원하지 못했습니다. 백업 파일 내용을 확인해 주세요.");
+          return;
+        }
+        resetRestoreUi();
+        setBackupStatus("복원 완료 — 가상추적 " + st.trades.length + "건 · 예수금 " + num(st.deposit) + "원");
+        toast("기록을 복원했습니다.");
+        loadData().catch(function(e){ setBackupStatus("복원 후 불러오기 실패: " + e.message); });
+      });
+      document.getElementById("cfgRestoreCancel").addEventListener("click", function(){
+        resetRestoreUi();
+        setBackupStatus("");
+      });
+      window.__backupDone = function(msg){
+        setBackupStatus(msg);
+        if (msg) toast(msg);
+      };
+    }
   }
 
   // ---------- helpers ----------
@@ -424,6 +552,64 @@ tbody tr:last-child td{border-bottom:0}
       '<span class="hint">현재 시세 기준</span></div><ul class="steps">' + rows + "</ul>";
   }
 
+  var TP_TARGET = 10.0, SL_TARGET = -7.0;
+  function proximityAlerts(){
+    var out = [];
+    (DATA.trades || []).forEach(function(t){
+      if (t.status !== "진행중" || t.current_return === null || t.current_return === undefined || isNaN(t.current_return)) return;
+      var r = Number(t.current_return);
+      var kind = null;
+      if (r >= 8.0) kind = "tp";
+      else if (r <= -5.0) kind = "sl";
+      if (!kind) return;
+      var reached = kind === "tp" ? r >= TP_TARGET : r <= SL_TARGET;
+      var dist = reached ? 0 : (kind === "tp" ? TP_TARGET - r : r - SL_TARGET);
+      out.push({t: t, kind: kind, ret: r, reached: reached, dist: dist});
+    });
+    out.sort(function(a, b){
+      if (a.reached !== b.reached) return a.reached ? -1 : 1;
+      if (a.dist !== b.dist) return a.dist - b.dist;
+      return b.ret - a.ret;
+    });
+    return out;
+  }
+
+  function alertStripHtml(){
+    var alerts = proximityAlerts();
+    if (!alerts.length) return "";
+    var tpN = 0, slN = 0;
+    alerts.forEach(function(a){ if (a.kind === "tp") tpN += 1; else slN += 1; });
+    var rows = alerts.map(function(a){
+      var t = a.t;
+      var distText;
+      if (a.reached) distText = a.kind === "tp" ? "+10% 익절 목표 도달!" : "-7% 손절선 도달!";
+      else distText = (a.kind === "tp" ? "+10%" : "-7%") + "까지 " + Math.abs(a.dist).toFixed(2) + "%p";
+      return '<button class="alert-row" data-act="alert-open" data-id="' + t.id + '">' +
+        '<span class="grow"><span class="anm">' + esc(t.name) + '</span>' +
+        '<span class="adist ' + (a.kind === "tp" ? "up" : "down") + '">' + distText + '</span></span>' +
+        '<span class="aret ' + cls(a.ret) + '">' + pct(a.ret) + '</span>' +
+        '<span class="go" aria-hidden="true">›</span>' +
+      '</button>';
+    }).join("");
+    var badges = "";
+    if (tpN) badges += '<span class="alert-badge tp">익절 ' + tpN + '</span>';
+    if (slN) badges += '<span class="alert-badge sl">손절 ' + slN + '</span>';
+    return '<div class="alert-card' + (tpN ? '' : ' sl') + '" id="alertStrip">' +
+      '<div class="alert-head"><span>익절·손절 임박</span>' + badges + '</div>' +
+      rows + '</div>';
+  }
+
+  function cashLineHtml(a){
+    var cashLeft = (a && a.cash_left !== null && a.cash_left !== undefined && !isNaN(a.cash_left)) ? Number(a.cash_left) : null;
+    var cost = (a && a.cost !== null && a.cost !== undefined && !isNaN(a.cost)) ? Number(a.cost) : null;
+    if (cashLeft === null) return '<div class="note">가상 매수 기준 금액</div>';
+    var negative = cashLeft < 0;
+    var html = '<div class="cash-line">남은 현금 <b class="' + (negative ? "up" : "") + '">' + won(cashLeft) + '</b>' +
+      (negative ? ' <span class="up">초과</span>' : '') + '</div>';
+    if (cost !== null) html += '<div class="cash-sub">투자 ' + won(cost) + '</div>';
+    return html;
+  }
+
   function viewSummary(){
     var a = DATA.account || {}, st = DATA.stats || {};
     var stocks = DATA.stocks || [];
@@ -480,7 +666,7 @@ tbody tr:last-child td{border-bottom:0}
               '<button class="btn primary small" data-act="deposit-save" style="flex:1">저장</button>' +
               '<button class="btn small" data-act="deposit-cancel">취소</button>' +
             '</div>'
-          : '<div class="value">' + won(deposit) + '</div><div class="note">가상 매수 기준 금액</div>') +
+          : '<div class="value">' + won(deposit) + '</div>' + cashLineHtml(a)) +
       '</div>' +
       '<div class="card stat"><div class="label">가상 평가손익</div><div class="value ' + cls(a.pnl) + '">' + signedWon(a.pnl) + '</div>' +
         '<div class="note">포지션 ' + ((a.ongoing_count || 0) + (a.hold_count || 0)) + '건 합계 · ' + pct(a.pnl_rate) + '</div></div>' +
@@ -496,6 +682,7 @@ tbody tr:last-child td{border-bottom:0}
       '<span class="pill">손절 <b>' + (st.lost || 0) + '</b></span>' +
       '<span class="pill">보류 <b>' + (st.hold || 0) + '</b></span>' +
     '</div>' +
+    alertStripHtml() +
     '<div class="sec">' +
       '<div class="sec-head"><h2>신호 유형별 성과</h2><span class="hint">가상추적 기준</span></div>' +
       '<div class="card pad">' + typesTableHtml() + '</div>' +
@@ -550,9 +737,18 @@ tbody tr:last-child td{border-bottom:0}
         '<div class="dt">' + esc(t.entry_date) + ' · ' + won(t.entry_price) + ' · ' + num(t.qty) + '주</div></span>' +
       '<span class="ret ' + cls(t.result_return) + '">' + pct(t.result_return) + '</span>' +
     '</button>';
-    if (!open) return '<div class="trade">' + head + '</div>';
+    if (!open) return '<div class="trade" id="trade-' + t.id + '">' + head + '</div>';
 
-    var body = '<div class="trade">' + head + '<div class="trade-body">' +
+    var quick = "";
+    if (t.status === "진행중") {
+      quick = '<div class="quick-close">' +
+        '<button class="btn small danger" data-act="quick-close" data-status="익절" data-id="' + t.id + '">익절 청산</button>' +
+        '<button class="btn small sl" data-act="quick-close" data-status="손절" data-id="' + t.id + '">손절 청산</button>' +
+        '<span class="qc-hint">현재가 ' + won(t.current_price) + ' 기준 즉시 청산</span>' +
+      '</div>';
+    }
+
+    var body = '<div class="trade" id="trade-' + t.id + '">' + head + '<div class="trade-body">' +
       '<div class="kv">' +
         '<div>진입가<b>' + won(t.entry_price) + '</b></div>' +
         '<div>현재가<b>' + won(t.current_price) + '</b></div>' +
@@ -563,6 +759,7 @@ tbody tr:last-child td{border-bottom:0}
         '<div>기간 최고<b class="up">' + pct(t.peak_return) + '</b></div>' +
         '<div>기간 최저<b class="down">' + pct(t.trough_return) + '</b></div>' +
       '</div>' +
+      quick +
       '<div class="trade-actions">' +
         '<select data-field="status" data-id="' + t.id + '">' +
           ["진행중", "익절", "손절", "보류"].map(function(s){
@@ -805,9 +1002,11 @@ tbody tr:last-child td{border-bottom:0}
     var list = DATA.stocks || [];
     var scanned = list.filter(function(s){ return s.source !== "보유"; }).length;
     var heldN = list.length - scanned;
-    sub.textContent = "기준일 " + (DATA.data_date || "—") + " · 중소형주 스캔 " + scanned + "종목" +
-      (heldN ? " + 보유 " + heldN : "") + " · 가상추적 " + (st.total || 0) + "건" +
-      (DATA.quote_source === "toss" ? " · 시세 토스증권" : "");
+    var subSeg = [String(DATA.data_date || "—"), "스캔\u00a0" + scanned];
+    if (heldN) subSeg.push("보유\u00a0" + heldN);
+    subSeg.push("추적\u00a0" + (st.total || 0));
+    if (DATA.quote_source === "toss") subSeg.push("토스\u00a0시세");
+    sub.textContent = subSeg.join("\u00a0· ");
     var main = document.getElementById("main");
     if (ui.tab === "summary") main.innerHTML = viewSummary();
     else if (ui.tab === "track") main.innerHTML = viewTrack();
@@ -903,6 +1102,26 @@ tbody tr:last-child td{border-bottom:0}
     });
   }
 
+  function quickClose(id, status, btn){
+    var t = null;
+    (DATA.trades || []).forEach(function(x){ if (x.id === id) t = x; });
+    if (!t || (status !== "익절" && status !== "손절")) return;
+    var exitPrice = (t.current_price !== null && t.current_price !== undefined) ? Number(t.current_price) : Number(t.entry_price);
+    btn.disabled = true;
+    postJSON("api/paper-trade", {id: id, status: status, exit_price: exitPrice}).then(function(){
+      return loadData();
+    }).then(function(j){
+      var fresh = null;
+      ((j && j.trades) || []).forEach(function(x){ if (x.id === id) fresh = x; });
+      var ret = fresh && fresh.result_return != null ? fresh.result_return
+        : (t.entry_price ? (exitPrice - t.entry_price) / t.entry_price * 100 : null);
+      toast(t.name + " " + status + " 청산" + (ret != null ? " · " + pct(ret) : ""));
+    }).catch(function(e){
+      btn.disabled = false;
+      toast(e.message);
+    });
+  }
+
   function deleteTrade(id, btn){
     btn.disabled = true;
     request("api/paper-trade/" + id, {method: "DELETE"}).then(loadData).then(function(){
@@ -984,6 +1203,17 @@ tbody tr:last-child td{border-bottom:0}
       ui.expanded = (ui.expanded === id) ? null : id;
       ui.confirming = null;
       renderTradesOnly();
+    } else if (act === "alert-open") {
+      ui.tab = "track";
+      ui.q = ""; ui.signal = ""; ui.status = "";
+      ui.expanded = id;
+      ui.confirming = null;
+      ui.limit = Math.max(ui.limit || 20, 20);
+      render();
+      var rowEl = document.getElementById("trade-" + id);
+      if (rowEl && rowEl.scrollIntoView) rowEl.scrollIntoView({block: "center"});
+    } else if (act === "quick-close") {
+      quickClose(id, b.dataset.status, b);
     } else if (act === "save") {
       saveTrade(id, b);
     } else if (act === "del") {

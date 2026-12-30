@@ -141,9 +141,10 @@ def main():
     print("2) api/settings deposit edit + cash_steps: OK")
 
     # 3) update trade (close as 익절)
+    close73 = next(s["close"] for s in seed["stocks"] if s["code"] == "054920")
     upd = run(ctx, 'window.fetch("api/paper-trade", {method:"POST", body: JSON.stringify({id:73, status:"익절", memo:"테스트 메모"})})')
     assert upd["ok"] is True and upd["trade"]["status"] == "익절" and upd["trade"]["memo"] == "테스트 메모"
-    assert approx(upd["trade"]["exit_price"], 8100.0)
+    assert approx(upd["trade"]["exit_price"], close73), upd["trade"]
     p3 = run(ctx, 'window.fetch("api/load")')
     assert p3["stats"]["won"] == seed["stats"]["won"] + 1
     assert p3["stats"]["ongoing"] == seed["stats"]["ongoing"] - 1
@@ -194,6 +195,43 @@ def main():
     ctx2.eval('window.StockLocalConfig.setBackend("")')
     assert ctx2.eval("window.StockLocalConfig.isLocalMode()") is True
     print("8) backend URL proxy mode: OK")
+
+    # 9) backup / restore (getState · inspectState · importState) + explicit exit_price
+    ctx3 = make_ctx()
+    run(ctx3, 'window.fetch("api/load")')
+    st0 = json.loads(ctx3.eval("JSON.stringify(window.StockLocalConfig.getState())"))
+    assert st0 is not None and isinstance(st0["trades"], list) and len(st0["trades"]) == 21, st0
+    assert approx(st0["deposit"], 300000)
+    backup = {
+        "app": "stock-signal-tracker",
+        "version": 1,
+        "state": {
+            "deposit": 250000,
+            "trades": [
+                {"id": 1, "code": "263860", "name": "지니언스", "signal": "T3_신고가", "entry_price": 90000,
+                 "entry_date": "2026-12-30", "qty": 2, "status": "진행중", "memo": "복원 테스트",
+                 "exit_price": None, "current_price": None, "t1_return": None, "peak_return": None, "trough_return": None}
+            ],
+        },
+    }
+    inspect = json.loads(ctx3.eval("(function(){var s=window.StockLocalConfig.inspectState(%s);return JSON.stringify(s);})()" % json.dumps(backup)))
+    assert inspect is not None and inspect["deposit"] == 250000 and len(inspect["trades"]) == 1, inspect
+    assert ctx3.eval("window.StockLocalConfig.inspectState({deposit: 1, trades: 'nope'}) === null") is True
+    assert ctx3.eval("window.StockLocalConfig.inspectState({deposit: -5, trades: []}) === null") is True
+    assert ctx3.eval("window.StockLocalConfig.importState(%s)" % json.dumps({"deposit": 1})) is False
+    assert ctx3.eval("window.StockLocalConfig.importState(%s)" % json.dumps(backup)) is True
+    p7 = run(ctx3, 'window.fetch("api/load")')
+    assert p7["deposit"] == 250000 and p7["stats"]["total"] == 1 and p7["stats"]["ongoing"] == 1, p7["stats"]
+    t1 = p7["trades"][0]
+    assert t1["memo"] == "복원 테스트" and approx(t1["current_price"], next(s["close"] for s in seed["stocks"] if s["code"] == "263860"))
+    # quick close passes current_price as exit_price
+    qc = run(ctx3, 'window.fetch("api/paper-trade", {method:"POST", body: JSON.stringify({id:1, status:"손절", exit_price: 95000})})')
+    assert qc["ok"] is True and qc["trade"]["status"] == "손절" and approx(qc["trade"]["exit_price"], 95000), qc
+    assert approx(qc["trade"]["result_return"], (95000 - 90000) / 90000 * 100)
+    # restored state persisted in localStorage
+    lst3 = json.loads(ctx3.eval("JSON.stringify(__ls)"))
+    assert "stw-local-state-v1" in lst3 and "복원 테스트" in lst3["stw-local-state-v1"]
+    print("9) backup/restore state + quick-close exit_price: OK")
 
     print("ALL TESTS PASSED")
 
