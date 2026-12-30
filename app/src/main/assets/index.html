@@ -209,6 +209,7 @@ tbody tr:last-child td{border-bottom:0}
   <div class="card pad" style="width:100%;max-width:420px">
     <h2>⚙️ 백엔드 서버 설정</h2>
     <p class="sub" style="margin:6px 0 10px;line-height:1.5">비워 두면 이 기기에 저장되는 <b>오프라인 모드</b>로 동작합니다(예수금 수정·가상매매 기록은 모두 기기에 저장). 실시간 시세를 쓰려면 <code>backend/app.py</code> 서버 주소를 입력하세요.</p>
+    <p class="sub" id="cfgStatus" style="margin:0 0 8px;font-size:12px;line-height:1.5"></p>
     <input type="url" id="cfgUrl" inputmode="url" autocomplete="off" placeholder="https://my-stock-server.example.com" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)">
     <div class="row-flex" style="gap:6px;margin-top:10px;flex-wrap:wrap">
       <button class="btn primary small" id="cfgSave" style="flex:1">저장하고 새로고침</button>
@@ -260,9 +261,26 @@ tbody tr:last-child td{border-bottom:0}
     var cfgModal = document.getElementById("cfgModal");
     var cfgUrl = document.getElementById("cfgUrl");
     cfgBtn.style.display = "";
+    var refreshCfgStatus = function(){
+      var el = document.getElementById("cfgStatus");
+      if (!el) return;
+      if (!window.StockLocalConfig.getBackend()) {
+        el.textContent = "현재: 오프라인 모드 (기기 저장)";
+        return;
+      }
+      el.textContent = "서버 상태 확인 중…";
+      request("api/health").then(function(h){
+        el.textContent = "현재 시세 소스: " + (h.quote_source === "toss" ? "토스증권 API" : "네이버 금융") +
+          (h.toss_configured ? " (토스 키 연결됨)" : " (토스 키 미설정)") +
+          (h.toss_error ? " · " + h.toss_error : "");
+      }).catch(function(e){
+        el.textContent = "서버 상태를 확인하지 못했습니다: " + e.message;
+      });
+    };
     cfgBtn.addEventListener("click", function(){
       cfgUrl.value = window.StockLocalConfig.getBackend() || "";
       cfgModal.style.display = "flex";
+      refreshCfgStatus();
     });
     document.getElementById("cfgClose").addEventListener("click", function(){ cfgModal.style.display = "none"; });
     cfgModal.addEventListener("click", function(e){ if (e.target === cfgModal) cfgModal.style.display = "none"; });
@@ -690,17 +708,20 @@ tbody tr:last-child td{border-bottom:0}
       : '<div class="empty">시세 데이터가 없습니다. [시세 새로고침]을 눌러 주세요.</div>';
 
     var topN = ((DATA.scan || {}).conditions || {}).top_n || stocks.length;
+    var srcLabel = DATA.quote_source === "toss" ? "토스증권 API" : "네이버 금융";
     return '<div class="sec" style="margin-top:0"><div class="sec-head"><h2>중소형주 스캔 ' + num(topN) + '선</h2>' +
         '<span class="hint" id="quoteHint">기준일 ' + esc(DATA.data_date || "—") + " · 총 " + num(stocks.length) + "종목</span></div>" +
       '<div class="card pad">' + table + '</div></div>' +
 
       scanCardHtml() +
 
-      '<div class="sec"><div class="sec-head"><h2>시세 갱신</h2><span class="hint">네이버 금융 · 거래대금 상위</span></div>' +
+      '<div class="sec"><div class="sec-head"><h2>시세 갱신</h2><span class="hint">' + srcLabel + ' · 거래대금 상위</span></div>' +
         '<div class="card pad"><div class="row-flex" style="flex-wrap:wrap">' +
           '<button class="btn primary" data-act="refresh" id="refreshBtn">시세 새로고침</button>' +
           '<span class="sub">중소형주 자동 스캔 · 조회 실패한 종목은 기존 값 유지</span>' +
-        '</div></div></div>' +
+        '</div>' +
+        (DATA.toss_error ? '<div class="note-box" style="margin-top:10px">토스증권 API: ' + esc(DATA.toss_error) + '</div>' : '') +
+        '</div></div>' +
 
       '<div class="sec"><div class="sec-head"><h2>예수금 설정</h2><span class="hint">가상 매수 수량 계산 기준</span></div>' +
         '<div class="card pad"><div class="row-flex" style="flex-wrap:wrap">' +
@@ -777,7 +798,8 @@ tbody tr:last-child td{border-bottom:0}
     var scanned = list.filter(function(s){ return s.source !== "보유"; }).length;
     var heldN = list.length - scanned;
     sub.textContent = "기준일 " + (DATA.data_date || "—") + " · 중소형주 스캔 " + scanned + "종목" +
-      (heldN ? " + 보유 " + heldN : "") + " · 가상추적 " + (st.total || 0) + "건";
+      (heldN ? " + 보유 " + heldN : "") + " · 가상추적 " + (st.total || 0) + "건" +
+      (DATA.quote_source === "toss" ? " · 시세 토스증권" : "");
     var main = document.getElementById("main");
     if (ui.tab === "summary") main.innerHTML = viewSummary();
     else if (ui.tab === "track") main.innerHTML = viewTrack();
@@ -915,12 +937,14 @@ tbody tr:last-child td{border-bottom:0}
       btn.textContent = "시세 새로고침";
       render();
       var r = j.refresh || {};
-      var msg = (r.updated || 0) + "종목 갱신";
+      var sourceLabel = (j.quote_source === "toss") ? "토스증권 API" : "네이버 금융";
+      var msg = (r.updated || 0) + "종목 갱신 · " + sourceLabel;
       if (r.candidates) msg += " · 후보 " + num(r.candidates) + "종목";
       if (r.kept && r.kept.length) msg += " · 보유 유지 " + r.kept.length + "종목";
       if (r.failed && r.failed.length) msg += " · 실패 " + r.failed.length + "종목(기존 값 유지)";
       if (r.scan_ok === false) msg += " · 스캔 실패, 기존 목록 유지";
       if (r.note && r.scan_ok === false) msg += " · " + r.note;
+      if (r.toss_error && j.quote_source !== "toss") msg += " · 토스 오류로 네이버 대체";
       toast(msg);
     }).catch(function(e){
       btn.disabled = false;

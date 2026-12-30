@@ -16,4 +16,6 @@ __pycache__/
 *.pyc
 backend/stock_tracker.db
 backend/stock_tracker.db-*
+.env
+backend/.env
 dist/

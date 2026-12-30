@@ -8,6 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 from flask import Flask, jsonify, request
 
+import toss_api
+
 app = Flask(__name__)
 
 
@@ -617,6 +619,7 @@ def refresh_watchlist(conn, timeout=6.0):
         info["note"] = "네이버 금융 스캔 실패 — 기존 목록 유지"
         info["picked"] = [w["name"] for w in current]
         _store_bars(conn, [w["code"] for w in current])
+        info.update(refresh_toss_quotes(conn))
         meta_set(conn, "scan", json.dumps(info, ensure_ascii=False))
         return info
 
@@ -670,8 +673,142 @@ def refresh_watchlist(conn, timeout=6.0):
     ]
     info["dropped"] = dropped
     info["scanned_at"] = now_kst().strftime("%Y-%m-%dT%H:%M:%S")
+    info.update(refresh_toss_quotes(conn))
     meta_set(conn, "scan", json.dumps(info, ensure_ascii=False))
     return info
+
+
+# ------------------------------------------------------------- 토스증권 시세
+def _set_quote_status(conn, source, error=""):
+    meta_set(conn, "quote_source", source)
+    meta_set(conn, "toss_error", error or "")
+    meta_set(conn, "quote_checked_at", now_kst().strftime("%Y-%m-%dT%H:%M:%S"))
+
+
+def toss_quote_status(conn):
+    """헬스체크·로드 응답에 넣는 시세 소스 상태."""
+    configured = toss_api.is_configured()
+    source = meta_get(conn, "quote_source")
+    if source not in ("toss", "naver"):
+        source = "toss" if configured else "naver"
+    return {
+        "quote_source": source,
+        "toss_configured": configured,
+        "toss_error": meta_get(conn, "toss_error") or None,
+    }
+
+
+def refresh_toss_quotes(conn, timeout=6.0):
+    """토스증권 Open API 로 추적 종목 현재가를 받아 meta 에 저장한다.
+
+    - 키 미설정 → quote_source "naver" (네이버 금융 값 그대로 사용)
+    - 조회 성공 → quote_source "toss", 종목별 현재가·시각 저장(지표는 네이버 일봉 기준 유지)
+    - 조회 실패 → quote_source "naver" + toss_error 에 해결 방법 메시지(네이버 값으로 폴백)
+    """
+    configured = toss_api.is_configured()
+    result = {
+        "quote_source": "naver",
+        "toss_configured": configured,
+        "toss_error": None,
+        "toss_updated": 0,
+    }
+    if not configured:
+        meta_set(conn, "toss_quotes", "{}")
+        _set_quote_status(conn, "naver", "")
+        return result
+
+    codes = []
+    for w in active_watchlist(conn):
+        if w["code"] and w["code"] not in codes:
+            codes.append(w["code"])
+    for code, _ in held_positions(conn):
+        if code and code not in codes:
+            codes.append(code)
+    if not codes:
+        result["toss_error"] = "토스증권 API 로 조회할 종목이 없습니다."
+        meta_set(conn, "toss_quotes", "{}")
+        _set_quote_status(conn, "naver", result["toss_error"])
+        return result
+
+    try:
+        quotes = toss_api.get_prices(codes, timeout=timeout)
+    except Exception as e:
+        result["toss_error"] = str(e) or "토스증권 API 시세 조회에 실패했습니다."
+        meta_set(conn, "toss_quotes", "{}")
+        _set_quote_status(conn, "naver", result["toss_error"])
+        return result
+
+    picked = {}
+    for code in codes:
+        q = (quotes or {}).get(code.upper()) or (quotes or {}).get(code)
+        if q and q.get("price"):
+            picked[code] = q
+    if not picked:
+        result["toss_error"] = (
+            "토스증권 API 응답에서 시세를 찾지 못했습니다. 종목 코드·응답 형식을 확인해 주세요."
+        )
+        meta_set(conn, "toss_quotes", "{}")
+        _set_quote_status(conn, "naver", result["toss_error"])
+        return result
+
+    meta_set(conn, "toss_quotes", json.dumps(picked, ensure_ascii=False))
+    result["quote_source"] = "toss"
+    result["toss_updated"] = len(picked)
+    if len(picked) < len(codes):
+        missing = [c for c in codes if c not in picked]
+        result["toss_error"] = "일부 종목은 토스 시세가 없어 네이버 값을 유지했습니다: " + ", ".join(missing)
+    _set_quote_status(conn, "toss", result["toss_error"] or "")
+    return result
+
+
+def stored_toss_quotes(conn):
+    """마지막 토스 조회가 성공했을 때 저장해 둔 종목별 현재가."""
+    if meta_get(conn, "quote_source") != "toss":
+        return {}
+    try:
+        data = json.loads(meta_get(conn, "toss_quotes") or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _quote_date(timestamp):
+    """토스 timestamp(ISO8601)에서 KST 날짜(YYYY-MM-DD) 추출."""
+    if not timestamp:
+        return None
+    s = str(timestamp).strip()
+    try:
+        dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(KST)
+        return dt.strftime("%Y-%m-%d")
+    except ValueError:
+        return s[:10] if len(s) >= 10 else None
+
+
+def apply_toss_overlay(snap, quote):
+    """종목 스냅샷에 토스 현재가를 덮어쓴다(close·change_pct·date 만).
+
+    이동평균·RSI·신호 같은 지표는 네이버 일봉으로 계산한 값을 그대로 둔다.
+    """
+    price = quote.get("price")
+    if not price or price <= 0:
+        return snap
+    qdate = _quote_date(quote.get("timestamp"))
+    old_date = snap.get("date")
+    old_close = snap.get("close")
+    if qdate and old_date and qdate != old_date:
+        prev = old_close          # 토스 시세가 네이버 일봉보다 최신 날짜 → 전일 종가는 네이버 최신 종가
+    elif snap.get("prev_close") is not None:
+        prev = snap.get("prev_close")
+    else:
+        prev = old_close
+    snap["close"] = price
+    if qdate:
+        snap["date"] = qdate
+    if prev:
+        snap["change_pct"] = round((price - prev) / prev * 100, 2)
+    return snap
 
 
 def _store_bars(conn, codes):
@@ -891,6 +1028,7 @@ def build_cash_steps(stocks, deposit):
 
 def build_payload(conn):
     watch = active_watchlist(conn)
+    toss_quotes = stored_toss_quotes(conn)
     stocks = []
     for w in watch:
         code, name = w["code"], w["name"]
@@ -932,6 +1070,12 @@ def build_payload(conn):
         snap["trading_value"] = w.get("trading_value")
         snap["rank"] = w.get("rank")
         snap["source"] = w.get("source")
+        quote = toss_quotes.get(code)
+        if quote:
+            apply_toss_overlay(snap, quote)
+            snap["quote_source"] = "toss"
+        else:
+            snap["quote_source"] = "naver"
         snap["rsi"] = snap.get("rsi14")
         snap["high20"] = snap.get("high20")
         snap["signal"] = ", ".join(snap["signals"]) if snap["signals"] else "없음"
@@ -967,10 +1111,15 @@ def build_payload(conn):
     except ValueError:
         scan_info = {}
 
+    quote_status = toss_quote_status(conn)
+
     return {
         "deposit": deposit,
         "data_date": max(dates) if dates else None,
         "seeded": meta_get(conn, "seeded") == "1",
+        "quote_source": quote_status["quote_source"],
+        "toss_configured": quote_status["toss_configured"],
+        "toss_error": quote_status["toss_error"],
         "scan": {
             "conditions": {
                 "market_cap_min": SCAN_CAP_MIN,
@@ -1053,6 +1202,10 @@ def api_refresh():
             "kept": info.get("kept") or [],
             "dropped": info.get("dropped") or [],
             "note": info.get("note") or "",
+            "quote_source": payload.get("quote_source"),
+            "toss_configured": payload.get("toss_configured"),
+            "toss_error": payload.get("toss_error"),
+            "toss_updated": info.get("toss_updated") or 0,
         }
         return jsonify(payload)
     finally:
@@ -1184,7 +1337,34 @@ def api_settings():
 
 @app.get("/api/health")
 def api_health():
-    return jsonify(ok=True)
+    conn = get_db()
+    init_db(conn)
+    try:
+        status = toss_quote_status(conn)
+    finally:
+        conn.close()
+    return jsonify(
+        ok=True,
+        quote_source=status["quote_source"],
+        toss_configured=status["toss_configured"],
+        toss_error=status["toss_error"],
+    )
+
+
+@app.get("/api/ip")
+def api_ip():
+    """서버의 공인 IP 확인용(토스증권 WTS 허용 IP 등록에 사용)."""
+    ip = toss_api.get_outbound_ip()
+    if not ip:
+        return jsonify(
+            ok=False,
+            error="공인 IP를 확인하지 못했습니다. 서버에서 `curl https://ifconfig.me` 로 확인해 주세요.",
+        ), 502
+    return jsonify(
+        ok=True,
+        ip=ip,
+        note="이 IP를 토스증권 PC WTS > Open API 설정의 허용 IP에 등록하세요.",
+    )
 
 
 if __name__ == "__main__":
